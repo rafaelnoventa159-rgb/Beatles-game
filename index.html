@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+  <title>Beat Brothers: Zombie Waves</title>
+  <style>
+    :root{--bg:#080b12;--panel:#111827;--text:#eef2ff;--accent:#ffd166;--danger:#ff647c;--good:#6ee7b7}
+    *{box-sizing:border-box} body{margin:0;background:radial-gradient(circle at top,#172033,#080b12 55%);color:var(--text);font-family:system-ui,Arial,sans-serif;overflow:hidden}
+    #app{height:100vh;display:flex;flex-direction:column}.top{display:flex;justify-content:space-between;gap:8px;padding:10px 12px;background:#0b1020dd;backdrop-filter:blur(6px);border-bottom:1px solid #ffffff18}.brand{font-weight:800;font-size:18px}.pill{padding:6px 10px;background:#ffffff0b;border:1px solid #ffffff14;border-radius:999px;font-size:13px}
+    #gameWrap{position:relative;flex:1;display:flex;justify-content:center;align-items:center;padding:10px}.stage{position:relative;width:min(1100px,100%);height:min(650px,calc(100vh - 110px));border:1px solid #ffffff18;border-radius:18px;overflow:hidden;background:#101827;box-shadow:0 18px 60px #0009}canvas{width:100%;height:100%;display:block;background:linear-gradient(#101827,#0d1320)}
+    #overlay{position:absolute;inset:0;pointer-events:none}.hud{position:absolute;left:12px;right:12px;top:12px;display:flex;justify-content:space-between;gap:10px}.card{background:#090e18cc;border:1px solid #ffffff18;border-radius:12px;padding:9px 11px;min-width:170px}.bar{height:8px;background:#ffffff12;border-radius:99px;overflow:hidden;margin-top:5px}.fill{height:100%;width:50%;background:var(--good)}.fill.xp{background:var(--accent)}
+    #center{position:absolute;left:50%;top:14px;transform:translateX(-50%);text-align:center}.wave{font-weight:900;font-size:22px}.inst{font-size:13px;opacity:.9}
+    #start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#05070dcc;pointer-events:auto}.modal{width:min(420px,92%);background:#111827;border:1px solid #ffffff18;padding:20px;border-radius:18px;text-align:center}.modal h1{margin:0 0 8px;font-size:28px}.modal p{opacity:.8}.row{display:flex;gap:8px;justify-content:center}.input{background:#0b1020;border:1px solid #ffffff20;color:#fff;border-radius:10px;padding:12px 14px;font-size:16px;width:150px;text-transform:uppercase;text-align:center}.btn{background:var(--accent);color:#161616;border:0;border-radius:10px;padding:12px 16px;font-weight:800;font-size:16px}.hint{margin-top:12px;font-size:12px;opacity:.65}
+    #touch{position:absolute;inset:0;pointer-events:none}.pad{position:absolute;left:14px;bottom:14px;display:grid;grid-template-columns:58px 58px 58px;grid-template-rows:58px 58px 58px;gap:6px}.tbtn{pointer-events:auto;border:1px solid #ffffff22;background:#0a0f1bcc;color:white;border-radius:14px;font-weight:900;font-size:22px;user-select:none}.up{grid-column:2}.left{grid-row:2}.down{grid-column:2;grid-row:3}.right{grid-column:3;grid-row:2}.fire{position:absolute;right:18px;bottom:22px;width:110px;height:110px;border-radius:50%;background:#ff647cdd;color:#fff;font-size:20px;border:2px solid #ffffff55;pointer-events:auto;font-weight:900}.stat{font-size:12px;opacity:.8}.msg{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:#090e18dd;padding:8px 12px;border-radius:999px;font-size:13px}
+    @media(max-width:700px){.brand{font-size:15px}.card{min-width:145px}.stage{height:calc(100vh - 95px)}.hud{font-size:12px}.pad{transform:scale(.8);transform-origin:bottom left}.fire{transform:scale(.82);transform-origin:bottom right}}
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="top"><div class="brand">Beat Brothers: Zombie Waves</div><div class="pill" id="roomLabel">Sala: ----</div></div>
+  <div id="gameWrap"><div class="stage"><canvas id="game" width="1100" height="650"></canvas>
+    <div id="overlay"><div class="hud"><div class="card"><b id="meName">Esperando...</b><div class="stat">HP</div><div class="bar"><div id="hp" class="fill"></div></div><div class="stat">XP — Nível <span id="lvl">1</span></div><div class="bar"><div id="xp" class="fill xp"></div></div><div class="stat" id="stats">Dano 10 • Velocidade 1.0</div></div><div class="card" style="text-align:right"><b id="otherName">Parceiro</b><div class="stat" id="otherHp">Aguardando...</div><div class="stat" id="score">Pontuação: 0</div></div></div><div id="center"><div class="wave" id="wave">Onda 1</div><div class="inst" id="inst">Instrumento: Guitarra</div></div><div class="msg" id="msg">Entre na sala para começar.</div></div>
+    <div id="touch"><div class="pad"><button class="tbtn up" data-dx="0" data-dy="-1">▲</button><button class="tbtn left" data-dx="-1" data-dy="0">◀</button><button class="tbtn down" data-dx="0" data-dy="1">▼</button><button class="tbtn right" data-dx="1" data-dy="0">▶</button></div><button class="fire" id="fire">TOCAR!</button></div>
+    <div id="start"><div class="modal"><h1>Zombie Waves</h1><p>Paul e John precisam derrotar todas as ondas. A cada onda, um instrumento novo é sorteado.</p><div class="row"><input id="room" class="input" maxlength="8" value="BEAT1" placeholder="SALA"><button id="join" class="btn">Entrar</button></div><div class="hint">PC: WASD + espaço • Celular: controles na tela</div></div></div>
+  </div></div>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io();
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const els = {room:document.getElementById('room'),join:document.getElementById('join'),start:document.getElementById('start'),roomLabel:document.getElementById('roomLabel'),meName:document.getElementById('meName'),otherName:document.getElementById('otherName'),otherHp:document.getElementById('otherHp'),score:document.getElementById('score'),hp:document.getElementById('hp'),xp:document.getElementById('xp'),lvl:document.getElementById('lvl'),stats:document.getElementById('stats'),wave:document.getElementById('wave'),inst:document.getElementById('inst'),msg:document.getElementById('msg')};
+let myId=null, me=null, others=[], zombies=[], instrument={name:'Guitarra'};
+let mouse={x:550,y:325};
+function resizeCanvas(){ const r=canvas.getBoundingClientRect(); canvas.width=1100; canvas.height=650; }
+window.addEventListener('resize',resizeCanvas); resizeCanvas();
+function join(){ socket.emit('joinRoom',{code:els.room.value||'BEAT1'}); }
+els.join.onclick=join; els.room.onkeydown=e=>{if(e.key==='Enter')join()};
+socket.on('joined',d=>{ myId=socket.id; els.roomLabel.textContent='Sala: '+d.room; els.meName.textContent=d.player; els.start.style.display='none'; els.msg.textContent='Sobreviva e derrote todos os zumbis!'; });
+socket.on('joinError',m=>{els.msg.textContent=m});
+socket.on('wave',d=>{ instrument=d.instrument; els.wave.textContent='Onda '+d.wave; els.inst.textContent='Instrumento: '+d.instrument.name; els.msg.textContent='Novo instrumento: '+d.instrument.name; });
+socket.on('levelUp',d=>{els.msg.textContent='Subiu para o nível '+d.level+'! Dano e vida aumentaram.'});
+socket.on('gameOver',d=>{els.msg.textContent='Fim de jogo na onda '+d.wave+'. Reiniciando...'});
+socket.on('world',w=>{instrument=w.instrument; els.wave.textContent='Onda '+w.wave; els.inst.textContent='Instrumento: '+w.instrument.name; me=w.players.find(p=>p.id===myId); others=w.players.filter(p=>p.id!==myId); zombies=w.zombies; if(me){els.meName.textContent=me.name; els.hp.style.width=Math.max(0,me.hp/me.maxHp*100)+'%'; els.xp.style.width=Math.min(100,me.xp/(me.level*120)*100)+'%'; els.lvl.textContent=me.level; els.stats.textContent=`Dano ${me.stats.damage} • Velocidade ${me.stats.speed.toFixed(2)}`; els.score.textContent='Pontuação: '+me.score;} if(others[0]){els.otherName.textContent=others[0].name; els.otherHp.textContent=`HP: ${Math.max(0,Math.round(others[0].hp))}/${others[0].maxHp}`;}else{els.otherName.textContent='Parceiro';els.otherHp.textContent='Aguardando...'} });
+socket.on('playerPos',p=>{if(me){me.x=p.x;me.y=p.y}});
+socket.on('hit',d=>{ if(d.killed) els.msg.textContent='Zumbi derrotado! +' + d.damage + ' dano'; });
+function move(dx,dy){socket.emit('move',{dx,dy});}
+function shoot(){ if(!me) return; const r=canvas.getBoundingClientRect(); const tx=(mouse.x/r.width)*1100, ty=(mouse.y/r.height)*650; socket.emit('shoot',{tx,ty}); }
+document.querySelectorAll('.tbtn').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();move(+b.dataset.dx,+b.dataset.dy)})});
+document.getElementById('fire').addEventListener('pointerdown',e=>{e.preventDefault(); shoot()});
+window.addEventListener('keydown',e=>{const k=e.key.toLowerCase(); if(k==='w')move(0,-1); if(k==='s')move(0,1); if(k==='a')move(-1,0); if(k==='d')move(1,0); if(k===' ')shoot();});
+canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top});
+canvas.addEventListener('pointerdown',()=>shoot());
+function drawPlayer(p, color, accent){ctx.save();ctx.translate(p.x,p.y);ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,-16,14,0,Math.PI*2);ctx.fill();ctx.fillRect(-12,-2,24,30);ctx.fillStyle=accent;ctx.fillRect(-9,8,18,6);ctx.restore();}
+function drawZombie(z){ctx.save();ctx.translate(z.x,z.y);ctx.fillStyle=z.hitFlash?'#fff':'#78c091';ctx.beginPath();ctx.arc(0,-12,11,0,Math.PI*2);ctx.fill();ctx.fillRect(-11,-2,22,24);ctx.fillStyle='#10151f';ctx.fillRect(-7,-13,4,4);ctx.fillRect(3,-13,4,4);ctx.fillStyle='#0006';ctx.fillRect(-16,-34,32,4);ctx.fillStyle='#ff647c';ctx.fillRect(-16,-34,32*(z.hp/z.maxHp),4);ctx.restore();}
+function draw(){ctx.clearRect(0,0,canvas.width,canvas.height); const grd=ctx.createLinearGradient(0,0,0,650); grd.addColorStop(0,'#101827');grd.addColorStop(1,'#0a0f18');ctx.fillStyle=grd;ctx.fillRect(0,0,1100,650); for(let x=0;x<1100;x+=55){ctx.strokeStyle='#ffffff06';ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,650);ctx.stroke()} for(let y=0;y<650;y+=55){ctx.strokeStyle='#ffffff06';ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(1100,y);ctx.stroke()} zombies.forEach(drawZombie); if(others[0]) drawPlayer(others[0],'#7bdff2','#111827'); if(me) drawPlayer(me,'#ffd166','#111827'); ctx.fillStyle='#ffffff';ctx.font='14px system-ui';ctx.fillText('Instrumento: '+instrument.name,20,625); }
+function loop(){draw();requestAnimationFrame(loop)} loop();
+</script>
+</body>
+</html>

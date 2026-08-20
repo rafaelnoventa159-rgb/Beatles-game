@@ -1,0 +1,14 @@
+{
+  "name": "beat-brothers-zombie-waves",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HTML5 multiplayer game with Paul and John defending against zombie waves.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}
